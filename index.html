@@ -1,0 +1,645 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Optical Networking Visualizer — Ciena</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #080c10;
+    --bg2: #0c1018;
+    --card: #111820;
+    --teal: #00d4aa;
+    --teal2: #00a8ff;
+    --orange: #ff8c00;
+    --text: #ddeeff;
+    --muted: #5a7a8a;
+    --border: rgba(0,212,170,0.15);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Grotesk', sans-serif;
+    overflow-x: hidden;
+  }
+
+  /* NAV */
+  nav {
+    position: fixed; top:0; width:100%; z-index:100;
+    padding: 14px 36px;
+    display: flex; justify-content: space-between; align-items: center;
+    background: rgba(8,12,16,0.88);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+  .nav-brand { font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--teal); }
+  .nav-links { display:flex; gap:24px; }
+  .nav-links a { font-size:0.75rem; color:var(--muted); text-decoration:none; transition:color 0.2s; }
+  .nav-links a:hover { color:var(--text); }
+
+  /* HERO */
+  #hero {
+    position:relative; min-height:100vh;
+    display:flex; flex-direction:column;
+    justify-content:center; align-items:flex-start;
+    padding: 120px 60px 80px;
+    overflow:hidden;
+  }
+
+  #hero-canvas { position:absolute; inset:0; z-index:0; }
+
+  .hero-content { position:relative; z-index:1; max-width:680px; }
+
+  .hero-tag {
+    font-family:'JetBrains Mono',monospace; font-size:0.68rem;
+    color:var(--teal); border:1px solid var(--border);
+    padding:4px 12px; border-radius:2px; letter-spacing:1px;
+    margin-bottom:24px; display:inline-block;
+  }
+
+  .hero-title {
+    font-size: clamp(2.2rem,5vw,4.2rem);
+    font-weight:700; letter-spacing:-1.5px; line-height:1.05;
+    margin-bottom:16px; color:#fff;
+  }
+
+  .hero-title span { color:var(--teal); }
+
+  .hero-sub {
+    font-size:1rem; color:var(--muted); line-height:1.8;
+    margin-bottom:36px; max-width:520px;
+  }
+
+  .hero-note {
+    border-left:3px solid var(--teal); padding:16px 20px;
+    background:rgba(0,212,170,0.05); font-size:0.85rem;
+    color:var(--muted); line-height:1.8; max-width:520px;
+  }
+  .hero-note strong { color:var(--text); }
+
+  /* SECTIONS */
+  .section { position:relative; z-index:1; max-width:1100px; margin:0 auto; padding:80px 40px; }
+  .eyebrow { font-family:'JetBrains Mono',monospace; font-size:0.65rem; color:var(--teal); letter-spacing:2px; text-transform:uppercase; margin-bottom:10px; }
+  .heading { font-size:clamp(1.5rem,3vw,2.2rem); font-weight:600; letter-spacing:-0.5px; margin-bottom:40px; color:#fff; }
+
+  hr.div { border:none; border-top:1px solid rgba(0,212,170,0.08); max-width:1100px; margin:0 auto; }
+
+  /* WDM SECTION */
+  #wdm-wrap { position:relative; z-index:1; background:var(--bg2); padding:60px 0; }
+  #wdm-inner { max-width:1100px; margin:0 auto; padding:0 40px; }
+  #wdm-canvas { display:block; width:100%; border-radius:4px; background:var(--bg); }
+
+  /* NETWORK TOPOLOGY */
+  #topo-canvas { display:block; width:100%; border-radius:4px; background:var(--bg); }
+
+  /* CARDS */
+  .grid-3 { display:grid; grid-template-columns:repeat(3,1fr); gap:2px; margin-bottom:40px; }
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:2px; }
+
+  .card {
+    background:var(--card); border:1px solid rgba(255,255,255,0.04);
+    padding:24px; transition:border-color 0.2s;
+  }
+  .card:hover { border-color:var(--border); }
+  .card-label { font-family:'JetBrains Mono',monospace; font-size:0.62rem; color:var(--teal); text-transform:uppercase; letter-spacing:2px; margin-bottom:8px; }
+  .card-val { font-size:1.6rem; font-weight:700; color:#fff; font-family:'JetBrains Mono',monospace; margin-bottom:4px; }
+  .card-desc { font-size:0.75rem; color:var(--muted); line-height:1.6; }
+
+  /* TECH TABLE */
+  .tech-table { width:100%; border-collapse:collapse; }
+  .tech-table tr { border-bottom:1px solid rgba(255,255,255,0.04); }
+  .tech-table td { padding:12px 0; font-size:0.82rem; vertical-align:top; }
+  .tech-table td:first-child { color:var(--muted); width:200px; font-family:'JetBrains Mono',monospace; font-size:0.72rem; }
+  .tech-table td:last-child { color:var(--text); }
+
+  /* ABOUT */
+  #about { position:relative; z-index:1; background:var(--bg2); border-top:1px solid var(--border); border-bottom:1px solid var(--border); padding:70px 40px; }
+  .about-inner { max-width:740px; margin:0 auto; }
+  .about-greeting { font-family:'JetBrains Mono',monospace; font-size:0.8rem; color:var(--teal); margin-bottom:18px; }
+  .about-p { font-size:0.95rem; color:var(--muted); line-height:1.9; margin-bottom:20px; }
+  .about-p strong { color:var(--text); }
+  .tags { display:flex; flex-wrap:wrap; gap:8px; margin-top:20px; }
+  .tg { font-family:'JetBrains Mono',monospace; font-size:0.68rem; padding:5px 12px; border:1px solid var(--border); color:var(--teal); border-radius:2px; }
+  .contact-row { display:flex; gap:14px; flex-wrap:wrap; margin-top:28px; }
+  .btn { font-family:'JetBrains Mono',monospace; font-size:0.75rem; padding:9px 20px; border:1px solid var(--teal); color:var(--teal); text-decoration:none; border-radius:2px; transition:all 0.2s; }
+  .btn:hover,.btn.fill { background:var(--teal); color:#000; }
+
+  /* TELEMETRY */
+  .telem-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:2px; }
+  .telem-card { background:var(--card); border:1px solid rgba(255,255,255,0.04); padding:20px; }
+  .telem-title { font-family:'JetBrains Mono',monospace; font-size:0.6rem; color:var(--teal); text-transform:uppercase; letter-spacing:2px; padding-bottom:10px; border-bottom:1px solid rgba(255,255,255,0.04); margin-bottom:10px; }
+  .telem-row { display:flex; justify-content:space-between; padding:5px 0; border-bottom:1px solid rgba(255,255,255,0.03); font-size:0.75rem; }
+  .telem-key { color:var(--muted); }
+  .telem-val { font-family:'JetBrains Mono',monospace; font-size:0.7rem; color:#7cffa4; }
+
+  /* FOOTER */
+  footer { position:relative; z-index:1; padding:36px 40px; border-top:1px solid rgba(255,255,255,0.05); display:flex; justify-content:space-between; align-items:center; font-size:0.72rem; color:var(--muted); flex-wrap:wrap; gap:10px; }
+  footer a { color:var(--teal); text-decoration:none; }
+
+  @media(max-width:768px) {
+    .grid-3,.grid-2 { grid-template-columns:1fr; }
+    #hero { padding:100px 20px 60px; }
+    .section { padding:60px 20px; }
+    nav { padding:12px 20px; }
+    .nav-links { display:none; }
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <span class="nav-brand">sherwin.alle / ciena-optical</span>
+  <div class="nav-links">
+    <a href="#wdm">WDM</a>
+    <a href="#topology">Network</a>
+    <a href="#tech">Technology</a>
+    <a href="#about">About Me</a>
+  </div>
+</nav>
+
+<!-- HERO -->
+<div id="hero">
+  <canvas id="hero-canvas"></canvas>
+  <div class="hero-content">
+    <div class="hero-tag">// Optical Networking Visualization</div>
+    <h1 class="hero-title">How Light<br>Carries the<br><span>Internet</span></h1>
+    <p class="hero-sub">An interactive exploration of the technology that powers Ciena's optical networking platforms — WDM, fiber transmission, network topology, and real-time signal monitoring.</p>
+    <div class="hero-note">
+      <strong>Built by Sherwin Alle</strong> — I built this to understand what Ciena actually engineers. Every visualization here reflects real optical networking concepts: wavelength-division multiplexing, OSNR, latency across fiber, and how data moves at the speed of light.
+    </div>
+  </div>
+</div>
+
+<hr class="div">
+
+<!-- WDM VISUALIZER -->
+<div id="wdm-wrap">
+  <div id="wdm-inner">
+    <div class="eyebrow">// Core Technology</div>
+    <h2 class="heading" style="margin-bottom:16px;">Wavelength Division Multiplexing (WDM)</h2>
+    <p style="font-size:0.88rem;color:var(--muted);line-height:1.8;margin-bottom:28px;max-width:700px;">
+      WDM lets a single fiber carry dozens of independent data streams simultaneously — each on a different wavelength of light. Ciena's systems can carry <strong style="color:var(--text)">up to 800+ channels</strong> on a single fiber pair, each at up to 800 Gbps.
+    </p>
+    <canvas id="wdm-canvas" height="240"></canvas>
+  </div>
+</div>
+
+<hr class="div">
+
+<!-- NETWORK TOPOLOGY -->
+<div class="section" id="topology">
+  <div class="eyebrow">// Live Network Simulation</div>
+  <h2 class="heading">Global Optical Network Topology</h2>
+  <canvas id="topo-canvas" height="380"></canvas>
+  <p style="font-size:0.72rem;color:var(--muted);margin-top:12px;font-family:'JetBrains Mono',monospace;">
+    Simulated ROADM mesh network — nodes route wavelengths without optical-electrical-optical conversion
+  </p>
+</div>
+
+<hr class="div">
+
+<!-- STATS -->
+<div class="section" id="stats">
+  <div class="eyebrow">// Optical System Metrics</div>
+  <h2 class="heading">What the numbers look like</h2>
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-label">Max Channel Capacity</div>
+      <div class="card-val">800G</div>
+      <div class="card-desc">Per wavelength on Ciena's WaveLogic 6 platform — the highest-capacity coherent optical system commercially available</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Fiber Speed</div>
+      <div class="card-val">~200,000<small style="font-size:1rem"> km/s</small></div>
+      <div class="card-desc">Light travels at ~2/3 the speed of light in fiber — a signal from NYC to London takes ~28ms one-way</div>
+    </div>
+    <div class="card">
+      <div class="card-label">DWDM Channels</div>
+      <div class="card-val">96+</div>
+      <div class="card-desc">Dense WDM packs 96+ wavelengths at 50GHz spacing — all on the same single-mode fiber simultaneously</div>
+    </div>
+    <div class="card">
+      <div class="card-label">OSNR Threshold</div>
+      <div class="card-val">~20 dB</div>
+      <div class="card-desc">Optical Signal-to-Noise Ratio — the margin above noise floor that determines whether a coherent signal can be decoded</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Amplifier Span</div>
+      <div class="card-val">~80 km</div>
+      <div class="card-desc">EDFA (Erbium-Doped Fiber Amplifiers) boost signal every ~80 km without converting back to electrical</div>
+    </div>
+    <div class="card">
+      <div class="card-label">Chromatic Dispersion</div>
+      <div class="card-val">17 ps/nm·km</div>
+      <div class="card-desc">Different wavelengths travel at slightly different speeds — coherent DSPs in Ciena's transponders compensate digitally</div>
+    </div>
+  </div>
+</div>
+
+<hr class="div">
+
+<!-- LIVE TELEMETRY -->
+<div class="section" id="telemetry">
+  <div class="eyebrow">// Simulated Network Telemetry</div>
+  <h2 class="heading">Real-Time Channel Monitoring</h2>
+  <div class="telem-grid">
+    <div class="telem-card">
+      <div class="telem-title">// Transponder — CH-01 (1530.33nm)</div>
+      <div class="telem-row"><span class="telem-key">Tx Power</span><span class="telem-val" id="t1">--</span></div>
+      <div class="telem-row"><span class="telem-key">Rx Power</span><span class="telem-val" id="t2">--</span></div>
+      <div class="telem-row"><span class="telem-key">OSNR</span><span class="telem-val" id="t3">--</span></div>
+      <div class="telem-row"><span class="telem-key">BER</span><span class="telem-val" id="t4">--</span></div>
+      <div class="telem-row"><span class="telem-key">Modulation</span><span class="telem-val">DP-16QAM</span></div>
+      <div class="telem-row"><span class="telem-key">FEC Mode</span><span class="telem-val">oFEC</span></div>
+    </div>
+    <div class="telem-card">
+      <div class="telem-title">// ROADM — Node Alpha</div>
+      <div class="telem-row"><span class="telem-key">Active λs</span><span class="telem-val" id="t5">--</span></div>
+      <div class="telem-row"><span class="telem-key">Add/Drop</span><span class="telem-val" id="t6">--</span></div>
+      <div class="telem-row"><span class="telem-key">Express</span><span class="telem-val" id="t7">--</span></div>
+      <div class="telem-row"><span class="telem-key">Amplifier gain</span><span class="telem-val" id="t8">--</span></div>
+      <div class="telem-row"><span class="telem-key">Tilt</span><span class="telem-val" id="t9">--</span></div>
+      <div class="telem-row"><span class="telem-key">Node Status</span><span class="telem-val">NOMINAL</span></div>
+    </div>
+    <div class="telem-card">
+      <div class="telem-title">// Fiber Span — SEG-03</div>
+      <div class="telem-row"><span class="telem-key">Span length</span><span class="telem-val">82.4 km</span></div>
+      <div class="telem-row"><span class="telem-key">Loss</span><span class="telem-val" id="t10">--</span></div>
+      <div class="telem-row"><span class="telem-key">Dispersion</span><span class="telem-val" id="t11">--</span></div>
+      <div class="telem-row"><span class="telem-key">PMD</span><span class="telem-val" id="t12">--</span></div>
+      <div class="telem-row"><span class="telem-key">Latency</span><span class="telem-val" id="t13">--</span></div>
+      <div class="telem-row"><span class="telem-key">Fiber type</span><span class="telem-val">G.654.E</span></div>
+    </div>
+    <div class="telem-card">
+      <div class="telem-title">// Network Traffic</div>
+      <div class="telem-row"><span class="telem-key">Throughput</span><span class="telem-val" id="t14">--</span></div>
+      <div class="telem-row"><span class="telem-key">Utilization</span><span class="telem-val" id="t15">--</span></div>
+      <div class="telem-row"><span class="telem-key">Active paths</span><span class="telem-val" id="t16">--</span></div>
+      <div class="telem-row"><span class="telem-key">Reroutes/hr</span><span class="telem-val" id="t17">--</span></div>
+      <div class="telem-row"><span class="telem-key">Packet loss</span><span class="telem-val">0.000%</span></div>
+      <div class="telem-row"><span class="telem-key">Uptime</span><span class="telem-val">99.999%</span></div>
+    </div>
+  </div>
+</div>
+
+<hr class="div">
+
+<!-- TECH -->
+<div class="section" id="tech">
+  <div class="eyebrow">// How It Works</div>
+  <h2 class="heading">Key optical networking concepts</h2>
+  <div class="grid-2" style="gap:40px;align-items:start;">
+    <table class="tech-table">
+      <tr><td>WDM</td><td>Wavelength Division Multiplexing — multiple data streams on different light frequencies, all sharing one fiber</td></tr>
+      <tr><td>ROADM</td><td>Reconfigurable Optical Add-Drop Multiplexer — software-defined routing of individual wavelengths at network nodes without O-E-O conversion</td></tr>
+      <tr><td>Coherent DSP</td><td>Digital Signal Processor that compensates for chromatic dispersion, PMD, and nonlinear effects — enables 800G+ per channel</td></tr>
+      <tr><td>EDFA</td><td>Erbium-Doped Fiber Amplifier — boosts optical signal every ~80km purely in the optical domain, no conversion to electrical needed</td></tr>
+      <tr><td>OSNR</td><td>Optical Signal-to-Noise Ratio — key quality metric; determines maximum achievable modulation format and bitrate per channel</td></tr>
+    </table>
+    <table class="tech-table">
+      <tr><td>DP-16QAM</td><td>Dual Polarization 16-state Quadrature Amplitude Modulation — encodes 8 bits/symbol, enables 400G+ per wavelength</td></tr>
+      <tr><td>oFEC</td><td>Open Forward Error Correction — adds redundancy bits so receivers can reconstruct data even when BER is high; critical for long-haul</td></tr>
+      <tr><td>PMD</td><td>Polarization Mode Dispersion — signal distortion from fiber imperfections; coherent receivers compensate digitally in real-time</td></tr>
+      <tr><td>Control Plane</td><td>Software layer managing path computation, wavelength assignment, and fault recovery — often runs GMPLS or OpenConfig/YANG</td></tr>
+      <tr><td>Blue Planet</td><td>Ciena's multi-vendor network management and automation suite — analytics, closed-loop control, AI/ML-driven optimization</td></tr>
+    </table>
+  </div>
+</div>
+
+<hr class="div">
+
+<!-- ABOUT -->
+<div id="about">
+  <div class="about-inner">
+    <div class="about-greeting">$ whoami</div>
+    <p class="about-p">
+      I'm <strong>Sherwin Alle</strong>, a CS grad student at <strong>Cal State Fresno</strong> finishing my Master's in Computer Science (Dec 2025). My B.Tech was in CS with a specialization in <strong>Computer Networking</strong> at SRMIST, Chennai — TCP/IP, network architecture, and protocol design are core to my academic background.
+    </p>
+    <p class="about-p">
+      I built this page because I wanted to actually understand what Ciena engineers — not just at the surface level, but the actual physics and software: how WDM works, what a ROADM does, why OSNR matters, how coherent DSPs compensate for fiber impairments. The technology behind high-capacity optical networking is genuinely fascinating.
+    </p>
+    <p class="about-p">
+      On the software side I've built and deployed real production systems in Python and FastAPI, and my research background is in hybrid deep learning systems (CNN + BFO + ANFIS, 90% accuracy, published). I'm applying for the <strong>Jr. Software Engineer</strong> role at Ciena and would love to work on the embedded software that makes these optical systems run.
+    </p>
+    <div class="tags">
+      <span class="tg">Python</span>
+      <span class="tg">C</span>
+      <span class="tg">Linux</span>
+      <span class="tg">TCP/IP</span>
+      <span class="tg">Machine Learning</span>
+      <span class="tg">Distributed Systems</span>
+      <span class="tg">FastAPI</span>
+      <span class="tg">PostgreSQL</span>
+      <span class="tg">Computer Networking</span>
+      <span class="tg">Debugging</span>
+    </div>
+    <div class="contact-row">
+      <a href="mailto:alle.sherwin9999@gmail.com" class="btn fill">alle.sherwin9999@gmail.com</a>
+      <a href="https://github.com/Sherwin951" class="btn" target="_blank">github.com/Sherwin951</a>
+      <a href="https://sherwin951.github.io" class="btn" target="_blank">Portfolio</a>
+    </div>
+  </div>
+</div>
+
+<footer>
+  <span>Built by Sherwin Alle — CS grad student, Cal State Fresno</span>
+  <span>Optical Networking Visualizer &nbsp;·&nbsp; <a href="https://ciena.com" target="_blank">ciena.com</a></span>
+</footer>
+
+<script>
+// ── HERO FIBER CANVAS ──
+(function(){
+  const c = document.getElementById('hero-canvas');
+  const ctx = c.getContext('2d');
+  let W, H, t = 0;
+  const fibers = [];
+
+  function resize(){ W = c.width = c.offsetWidth; H = c.height = c.offsetHeight; initFibers(); }
+
+  const COLORS = ['#00d4aa','#00a8ff','#ff4466','#ffaa00','#aa44ff','#00ffcc','#ff6622','#44aaff'];
+
+  function initFibers(){
+    fibers.length = 0;
+    for(let i = 0; i < 8; i++){
+      fibers.push({
+        y: H * (0.1 + i * 0.1),
+        color: COLORS[i],
+        speed: 1.5 + Math.random() * 1.5,
+        pulses: Array.from({length:6}, () => ({ x: Math.random() * W, len: 40 + Math.random()*60, gap: 120 + Math.random()*80 }))
+      });
+    }
+  }
+
+  function draw(){
+    t++;
+    ctx.clearRect(0,0,W,H);
+
+    // dark bg gradient
+    const bg = ctx.createLinearGradient(0,0,W,0);
+    bg.addColorStop(0,'rgba(8,12,16,0)'); bg.addColorStop(0.3,'rgba(8,12,16,0)');
+    bg.addColorStop(0.5,'rgba(8,12,16,0)'); bg.addColorStop(1,'rgba(8,12,16,0)');
+    ctx.fillStyle = bg; ctx.fillRect(0,0,W,H);
+
+    fibers.forEach(f => {
+      // fiber line
+      const lg = ctx.createLinearGradient(0,0,W,0);
+      lg.addColorStop(0,`${f.color}00`); lg.addColorStop(0.1,`${f.color}18`);
+      lg.addColorStop(0.9,`${f.color}18`); lg.addColorStop(1,`${f.color}00`);
+      ctx.beginPath(); ctx.moveTo(0,f.y); ctx.lineTo(W,f.y);
+      ctx.strokeStyle = lg; ctx.lineWidth = 1; ctx.stroke();
+
+      // pulses
+      f.pulses.forEach(p => {
+        p.x += f.speed;
+        if(p.x > W + p.len) p.x = -p.len;
+
+        const px = p.x, pl = p.len;
+        const pg = ctx.createLinearGradient(px - pl, 0, px + 10, 0);
+        pg.addColorStop(0, `${f.color}00`);
+        pg.addColorStop(0.6, `${f.color}cc`);
+        pg.addColorStop(1, `${f.color}ff`);
+
+        ctx.beginPath(); ctx.moveTo(px - pl, f.y); ctx.lineTo(px, f.y);
+        ctx.strokeStyle = pg; ctx.lineWidth = 2.5; ctx.stroke();
+
+        // glow dot at tip
+        const grd = ctx.createRadialGradient(px, f.y, 0, px, f.y, 8);
+        grd.addColorStop(0, f.color + 'ff');
+        grd.addColorStop(1, f.color + '00');
+        ctx.beginPath(); ctx.arc(px, f.y, 8, 0, Math.PI*2);
+        ctx.fillStyle = grd; ctx.fill();
+      });
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  new ResizeObserver(resize).observe(c.parentElement);
+  resize(); draw();
+})();
+
+// ── WDM CANVAS ──
+(function(){
+  const wrap = document.getElementById('wdm-inner');
+  const canvas = document.getElementById('wdm-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H = 240, t = 0;
+
+  function resize(){ W = canvas.width = wrap.offsetWidth; canvas.height = H; }
+
+  const channels = [
+    { λ:'1530nm', color:'#ff4444', label:'CH 1' },
+    { λ:'1532nm', color:'#ff8800', label:'CH 2' },
+    { λ:'1534nm', color:'#ffdd00', label:'CH 3' },
+    { λ:'1536nm', color:'#44ff44', label:'CH 4' },
+    { λ:'1538nm', color:'#00ffcc', label:'CH 5' },
+    { λ:'1540nm', color:'#00aaff', label:'CH 6' },
+    { λ:'1542nm', color:'#4466ff', label:'CH 7' },
+    { λ:'1544nm', color:'#aa44ff', label:'CH 8' },
+  ];
+
+  function draw(){
+    t += 0.025;
+    ctx.clearRect(0,0,W,H);
+
+    const muxX = 80, demuxX = W - 80;
+    const fiberY = H / 2;
+    const fiberTop = fiberY - 6, fiberBot = fiberY + 6;
+
+    // Labels
+    ctx.fillStyle = 'rgba(0,212,170,0.5)';
+    ctx.font = '10px JetBrains Mono, monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText('MUX', muxX, H - 16);
+    ctx.fillText('DEMUX', demuxX, H - 16);
+    ctx.fillText('Single-Mode Fiber', W/2, fiberY - 16);
+
+    // Fiber cladding
+    ctx.fillStyle = 'rgba(0,180,255,0.06)';
+    ctx.fillRect(muxX, fiberTop - 4, demuxX - muxX, fiberBot - fiberTop + 8);
+
+    // Fiber core
+    ctx.fillStyle = 'rgba(0,100,180,0.15)';
+    ctx.fillRect(muxX, fiberTop, demuxX - muxX, fiberBot - fiberTop);
+    ctx.strokeStyle = 'rgba(0,180,255,0.3)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(muxX, fiberTop, demuxX - muxX, fiberBot - fiberTop);
+
+    channels.forEach((ch, i) => {
+      const n = channels.length;
+      const srcY = H * (0.08 + i * (0.84 / (n-1)));
+      const dstY = srcY;
+      const offset = i * 0.4;
+      const speed = 1.2 + i * 0.05;
+
+      // Input line
+      ctx.beginPath();
+      ctx.moveTo(0, srcY);
+      ctx.lineTo(muxX, fiberY);
+      ctx.strokeStyle = ch.color + '55'; ctx.lineWidth = 1.2; ctx.stroke();
+
+      // Output line
+      ctx.beginPath();
+      ctx.moveTo(demuxX, fiberY);
+      ctx.lineTo(W, dstY);
+      ctx.strokeStyle = ch.color + '55'; ctx.lineWidth = 1.2; ctx.stroke();
+
+      // Label left
+      ctx.fillStyle = ch.color;
+      ctx.font = '9px JetBrains Mono, monospace';
+      ctx.textAlign = 'left';
+      ctx.fillText(ch.label + ' · ' + ch.λ, 4, srcY + 3);
+
+      // Pulse inside fiber
+      const prog = ((t * speed + offset) % 1);
+      const px = muxX + (demuxX - muxX) * prog;
+      const grd = ctx.createLinearGradient(px - 20, 0, px + 4, 0);
+      grd.addColorStop(0, ch.color + '00');
+      grd.addColorStop(1, ch.color + 'ff');
+      ctx.beginPath(); ctx.moveTo(px - 20, fiberY); ctx.lineTo(px, fiberY);
+      ctx.strokeStyle = grd; ctx.lineWidth = 2; ctx.stroke();
+
+      // Dot
+      const dg = ctx.createRadialGradient(px, fiberY, 0, px, fiberY, 5);
+      dg.addColorStop(0, ch.color + 'ff'); dg.addColorStop(1, ch.color + '00');
+      ctx.beginPath(); ctx.arc(px, fiberY, 5, 0, Math.PI*2);
+      ctx.fillStyle = dg; ctx.fill();
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  new ResizeObserver(resize).observe(wrap);
+  resize(); draw();
+})();
+
+// ── NETWORK TOPOLOGY ──
+(function(){
+  const wrap = document.querySelector('#topology');
+  const canvas = document.getElementById('topo-canvas');
+  const ctx = canvas.getContext('2d');
+  let W, H = 380, t = 0;
+
+  function resize(){ W = canvas.width = wrap.offsetWidth - 80; canvas.height = H; }
+
+  const COLORS2 = ['#00d4aa','#00a8ff','#ff4466','#ffaa00','#aa44ff','#00ffcc'];
+
+  const nodes = [
+    { id:'NYC', x:0.12, y:0.3 },
+    { id:'CHI', x:0.3,  y:0.22 },
+    { id:'ATL', x:0.28, y:0.65 },
+    { id:'DAL', x:0.42, y:0.72 },
+    { id:'DEN', x:0.5,  y:0.38 },
+    { id:'LAX', x:0.72, y:0.6 },
+    { id:'SEA', x:0.68, y:0.18 },
+    { id:'MIA', x:0.38, y:0.85 },
+    { id:'LON', x:0.88, y:0.2 },
+    { id:'PAR', x:0.92, y:0.35 },
+  ];
+
+  const links = [
+    [0,1],[0,2],[1,3],[1,4],[2,3],[3,4],[3,5],[4,5],[4,6],[5,6],[5,8],[6,8],[8,9],[2,7],[3,7],[5,9]
+  ];
+
+  // Packets
+  const packets = links.flatMap((lk, li) =>
+    Array.from({length:2}, (_, pi) => ({
+      link: li,
+      prog: pi * 0.5,
+      speed: 0.003 + Math.random() * 0.002,
+      color: COLORS2[li % COLORS2.length],
+      dir: Math.random() > 0.5 ? 1 : -1
+    }))
+  );
+
+  function draw(){
+    t += 0.016;
+    ctx.clearRect(0,0,W,H);
+
+    // Links
+    links.forEach((lk, li) => {
+      const a = nodes[lk[0]], b = nodes[lk[1]];
+      const ax = a.x*W, ay = a.y*H, bx = b.x*W, by = b.y*H;
+      ctx.beginPath(); ctx.moveTo(ax,ay); ctx.lineTo(bx,by);
+      ctx.strokeStyle = 'rgba(0,180,255,0.12)'; ctx.lineWidth = 1.5; ctx.stroke();
+    });
+
+    // Packets
+    packets.forEach(pk => {
+      pk.prog += pk.speed * pk.dir;
+      if(pk.prog > 1){ pk.prog = 1; pk.dir = -1; }
+      if(pk.prog < 0){ pk.prog = 0; pk.dir = 1; }
+      const lk = links[pk.link];
+      const a = nodes[lk[0]], b = nodes[lk[1]];
+      const px = a.x*W + (b.x*W - a.x*W)*pk.prog;
+      const py = a.y*H + (b.y*H - a.y*H)*pk.prog;
+      const gd = ctx.createRadialGradient(px,py,0,px,py,6);
+      gd.addColorStop(0, pk.color+'ff'); gd.addColorStop(1, pk.color+'00');
+      ctx.beginPath(); ctx.arc(px,py,6,0,Math.PI*2); ctx.fillStyle=gd; ctx.fill();
+    });
+
+    // Nodes
+    nodes.forEach(n => {
+      const nx = n.x*W, ny = n.y*H;
+      const pulse = Math.sin(t*2 + nx*0.01)*0.4+0.6;
+
+      // Ring
+      ctx.beginPath(); ctx.arc(nx,ny,14,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(0,212,170,${pulse*0.3})`; ctx.lineWidth=1; ctx.stroke();
+
+      // Node
+      ctx.beginPath(); ctx.arc(nx,ny,7,0,Math.PI*2);
+      ctx.fillStyle='#0c1a28'; ctx.fill();
+      ctx.strokeStyle='rgba(0,212,170,0.7)'; ctx.lineWidth=1.5; ctx.stroke();
+
+      // Inner dot
+      ctx.beginPath(); ctx.arc(nx,ny,2.5,0,Math.PI*2);
+      ctx.fillStyle='#00d4aa'; ctx.fill();
+
+      // Label
+      ctx.fillStyle='rgba(0,212,170,0.7)'; ctx.font='9px JetBrains Mono,monospace'; ctx.textAlign='center';
+      ctx.fillText(n.id, nx, ny-13);
+    });
+
+    requestAnimationFrame(draw);
+  }
+
+  new ResizeObserver(resize).observe(wrap);
+  resize(); draw();
+})();
+
+// ── TELEMETRY ──
+(function(){
+  function r(a,b){ return (Math.random()*(b-a)+a).toFixed(1); }
+  function ri(a,b){ return Math.floor(Math.random()*(b-a)+a); }
+  function tick(){
+    const s = (id,v) => { const el=document.getElementById(id); if(el) el.textContent=v; };
+    s('t1', r(0.5,2.1)+' dBm');
+    s('t2', r(-18,-14)+' dBm');
+    s('t3', r(19.5,22.5)+' dB');
+    s('t4', '1e-'+ ri(14,18));
+    s('t5', ri(88,96)+'  λ');
+    s('t6', ri(8,16)+'  λ');
+    s('t7', ri(72,84)+'  λ');
+    s('t8', r(19.5,21.5)+' dB');
+    s('t9', r(-0.4,0.4)+' dB');
+    s('t10', r(16.2,17.1)+' dB');
+    s('t11', r(1390,1410)+' ps/nm');
+    s('t12', r(0.02,0.08)+' ps/√km');
+    s('t13', r(0.398,0.402)+' ms');
+    s('t14', r(58,72)+' Tbps');
+    s('t15', r(71,89)+' %');
+    s('t16', ri(420,480));
+    s('t17', ri(0,3));
+  }
+  setInterval(tick, 1400); tick();
+})();
+</script>
+</body>
+</html>
